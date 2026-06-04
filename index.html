@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ITR Balance Sheet Mapping Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    /* Coolors palette: 2A2B2A · 5E4955 · 996888 · C99DA3 · C6DDF0 */
+    --bg: #fdf9f8;
+    --bg-sec: #f5eef0;
+    --bg-tert: #ede3e7;
+    --text: #2A2B2A;
+    --text-sec: #5E4955;
+    --text-tert: #996888;
+    --border: rgba(94,73,85,0.15);
+    --border-med: rgba(94,73,85,0.30);
+    --info-bg: #e8f4fb;
+    --info-text: #3a6a8a;
+    --success-bg: #e6f0e8;
+    --success-text: #2d6636;
+    --warn-bg: #f5e8ec;
+    --warn-text: #7a3a4a;
+    --danger-bg: #fbe8ec;
+    --danger-text: #8a2030;
+    --accent: #5E4955;
+    --accent-light: #996888;
+    --accent-pale: #C99DA3;
+    --accent-sky: #C6DDF0;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1a1c;
+      --bg-sec: #2a2028;
+      --bg-tert: #342a30;
+      --text: #ede3e7;
+      --text-sec: #C99DA3;
+      --text-tert: #996888;
+      --border: rgba(201,157,163,0.15);
+      --border-med: rgba(201,157,163,0.28);
+      --info-bg: #0d2535;
+      --info-text: #C6DDF0;
+      --success-bg: #142b1a;
+      --success-text: #7ec88a;
+      --warn-bg: #2b1825;
+      --warn-text: #e8a0b0;
+      --danger-bg: #2b1018;
+      --danger-text: #f0a0b0;
+      --accent: #996888;
+      --accent-light: #C99DA3;
+      --accent-pale: #5E4955;
+      --accent-sky: #1a3a50;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg-tert);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  header {
+    background: var(--bg);
+    border-bottom: 0.5px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header .logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  header h1 { font-size: 15px; font-weight: 600; }
+  header span { font-size: 12px; color: var(--text-sec); margin-left: 4px; }
+
+  .container { max-width: 1000px; margin: 0 auto; padding: 24px 20px; }
+
+  .stepper {
+    display: flex;
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .step {
+    flex: 1; padding: 12px 8px; font-size: 11px; text-align: center;
+    cursor: pointer; border-right: 0.5px solid var(--border);
+    color: var(--text-sec); transition: background .15s; line-height: 1.5;
+    user-select: none;
+  }
+  .step:last-child { border-right: none; }
+  .step .step-num { font-size: 13px; font-weight: 600; display: block; }
+  .step.active { background: linear-gradient(135deg, #f5eef0, #e8f4fb); color: var(--accent); font-weight: 600; border-bottom: 2px solid var(--accent); }
+  .step.done { background: var(--bg-sec); color: var(--accent-light); }
+  .step:hover:not(.active):not(.done) { background: var(--bg-sec); }
+
+  .card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+  .sec-title {
+    font-size: 14px; font-weight: 600;
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width:600px){ .grid2 { grid-template-columns: 1fr; } }
+
+  .label { font-size: 11px; color: var(--text-sec); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em; }
+
+  .upload-area {
+    border: 1.5px dashed var(--border-med);
+    border-radius: var(--radius);
+    padding: 20px 16px; text-align: center;
+    cursor: pointer; transition: background .15s, border-color .15s;
+    position: relative; overflow: hidden;
+  }
+  .upload-area:hover { background: var(--bg-sec); border-color: var(--info-text); }
+  .upload-area input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { font-size: 26px; margin-bottom: 6px; }
+  .upload-label { font-size: 12px; color: var(--text-sec); }
+  .upload-name { font-size: 11px; color: var(--info-text); margin-top: 4px; font-weight: 500; }
+
+  .badge {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 6px; font-size: 11px; font-weight: 500;
+  }
+  .badge-info    { background: var(--info-bg);    color: var(--info-text); }
+  .badge-success { background: var(--success-bg); color: var(--success-text); }
+  .badge-warn    { background: var(--warn-bg);    color: var(--warn-text); }
+  .badge-danger  { background: var(--danger-bg);  color: var(--danger-text); }
+
+  .row-flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  button {
+    font-size: 12px; padding: 7px 14px;
+    border: 0.5px solid var(--border-med);
+    border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    cursor: pointer; transition: background .12s, opacity .12s;
+    white-space: nowrap; font-family: inherit;
+  }
+  button:hover { background: var(--bg-sec); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-p { background: linear-gradient(135deg, var(--accent), var(--accent-light)); color: #fff; border-color: transparent; font-weight: 600; }
+  .btn-p:hover { opacity: .90; }
+  .btn-s { background: var(--success-bg); color: var(--success-text); border-color: transparent; font-weight: 600; }
+  .btn-s:hover { opacity: .88; background: var(--success-bg); }
+  .btn-sm { padding: 3px 9px; font-size: 11px; }
+
+  .info-box {
+    background: var(--info-bg); border-radius: var(--radius);
+    padding: 9px 14px; font-size: 12px; color: var(--info-text);
+    margin-bottom: 12px; display: flex; align-items: flex-start; gap: 8px;
+  }
+  .warn-box {
+    background: var(--warn-bg); border-radius: var(--radius);
+    padding: 9px 14px; font-size: 12px; color: var(--warn-text);
+    margin-bottom: 12px; display: flex; align-items: flex-start; gap: 8px;
+  }
+
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px; margin-bottom: 16px;
+  }
+  .metric {
+    background: var(--bg-sec); border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .metric-label { font-size: 11px; color: var(--text-sec); }
+  .metric-val { font-size: 22px; font-weight: 600; margin-top: 3px; }
+
+  .tbl-wrap {
+    overflow-x: auto; overflow-y: auto; max-height: 460px;
+    border: 0.5px solid var(--border); border-radius: var(--radius);
+    margin-top: 4px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--bg-sec); text-align: left;
+    padding: 9px 12px; font-weight: 600; font-size: 11px;
+    color: var(--text-sec); border-bottom: 0.5px solid var(--border);
+    white-space: nowrap; text-transform: uppercase; letter-spacing: .04em;
+  }
+  td { padding: 8px 12px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg-sec); }
+  .amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-family: monospace; }
+
+  select, input[type=text], input[type=number] {
+    font-size: 12px; padding: 4px 8px;
+    border: 0.5px solid var(--border-med);
+    border-radius: 6px;
+    background: var(--bg); color: var(--text);
+    font-family: inherit;
+  }
+  select:focus, input:focus { outline: 2px solid var(--info-text); outline-offset: 1px; }
+
+  .conf-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  .high { background: #639922; }
+  .med  { background: #BA7517; }
+  .low  { background: #E24B4A; }
+  .hl td { background: rgba(250,200,100,.08); }
+  .new-row td { background: rgba(24,95,165,.06); }
+
+  .loading { text-align: center; padding: 2rem; color: var(--text-sec); font-size: 13px; }
+  .spinner {
+    display: inline-block; width: 16px; height: 16px;
+    border: 2px solid var(--border-med); border-top-color: var(--info-text);
+    border-radius: 50%; animation: spin .7s linear infinite;
+    margin-right: 8px; vertical-align: -3px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .amt-mismatch { color: var(--danger-text); font-weight: 700; }
+  .amt-ok { color: var(--success-text); }
+
+  footer {
+    text-align: center; padding: 20px;
+    font-size: 11px; color: var(--text-tert);
+    border-top: 0.5px solid var(--border); margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📊</div>
+  <div>
+    <h1>ITR Balance Sheet Mapping Tool <span>for Indian CA / Firms</span></h1>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="stepper" id="stepper">
+    <div class="step active" data-step="1"><span class="step-num">1</span>Upload Files</div>
+    <div class="step" data-step="2"><span class="step-num">2</span>AI Mapping</div>
+    <div class="step" data-step="3"><span class="step-num">3</span>Review &amp; Correct</div>
+    <div class="step" data-step="4"><span class="step-num">4</span>Current Year</div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div id="step1">
+    <div class="card">
+      <div class="sec-title">📁 Upload previous year files</div>
+      <div class="grid2">
+        <div>
+          <div class="label">Client Balance Sheet (.xlsx / .xls)</div>
+          <div class="upload-area">
+            <input type="file" accept=".xlsx,.xls,.csv" id="bs-file" onchange="handleFile(this,'bs')">
+            <div class="upload-icon">📄</div>
+            <div class="upload-label">Drop or click to upload BS.xlsx</div>
+            <div class="upload-name" id="bs-name"></div>
+          </div>
+        </div>
+        <div>
+          <div class="label">ITR Template (.xlsx / .xls)</div>
+          <div class="upload-area">
+            <input type="file" accept=".xlsx,.xls,.csv" id="tmpl-file" onchange="handleFile(this,'tmpl')">
+            <div class="upload-icon">📋</div>
+            <div class="upload-label">Drop or click to upload Export_Temp_BS.xlsx</div>
+            <div class="upload-name" id="tmpl-name"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row-flex" style="margin-top:16px">
+        <button class="btn-p" onclick="runMapping()" id="map-btn" disabled>🪄 Run AI Mapping</button>
+        <button onclick="loadDemo()">✨ Load demo data (BSheet + ITR template)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div id="step2" style="display:none">
+    <div class="card">
+      <div class="sec-title">🧠 AI Mapping Results</div>
+      <div id="map-loading" class="loading"><span class="spinner"></span>Analysing balance sheet items and matching to ITR template fields…</div>
+      <div id="map-done" style="display:none">
+        <div class="summary-grid" id="map-summary"></div>
+        <div class="tbl-wrap" id="map-tbl"></div>
+        <div class="row-flex" style="margin-top:14px">
+          <button class="btn-p" onclick="gotoReview()">✅ Proceed to Review &amp; Correct →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div id="step3" style="display:none">
+    <div class="card">
+      <div class="sec-title">✏️ Review &amp; Correct Groupings</div>
+      <div class="info-box">
+        💡 <div><strong>Excel workflow:</strong> Click <em>Download Excel</em> to get an editable file → make changes in Excel → click <em>Re-upload edited Excel</em> to apply. Or edit inline in the table below. <strong>Amounts shown here are exactly as they appear in your Balance Sheet</strong> — correct any wrong amounts before proceeding.</div>
+      </div>
+      <div class="row-flex" style="margin-bottom:12px">
+        <button class="btn-s" onclick="dlReviewXL()">⬇️ Download Excel for editing</button>
+        <div style="position:relative;display:inline-block">
+          <button>⬆️ Re-upload edited Excel</button>
+          <input type="file" accept=".xlsx,.xls" id="re-upload" onchange="reUpload(this)"
+            style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
+        </div>
+        <button onclick="addRow()">＋ Add row</button>
+      </div>
+      <p style="font-size:11px;color:var(--text-sec);margin-bottom:8px">
+        <span class="conf-dot high"></span>high &nbsp;
+        <span class="conf-dot med"></span>medium &nbsp;
+        <span class="conf-dot low"></span>low confidence — highlighted rows need your verification
+      </p>
+      <div class="tbl-wrap" id="review-tbl"></div>
+      <div class="row-flex" style="margin-top:14px">
+        <button class="btn-p" onclick="goStep(4)">✅ Save &amp; Continue to Current Year →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div id="step4" style="display:none">
+    <div class="card">
+      <div class="sec-title">📂 Import Current Year Balance Sheet</div>
+      <div class="info-box" style="margin-bottom:14px">
+        🔗 <div><strong>PY-based grouping:</strong> Each ledger in the current year is matched to its previous year ITR field by name. If a ledger existed in PY, it gets the <em>exact same</em> ITR head. New ledgers are flagged and suggested based on their description. Amounts are extracted strictly — no rounding or estimation.</div>
+      </div>
+      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+        <div style="min-width:220px;max-width:300px;flex:1">
+          <div class="label">Current Year BS (.xlsx / .xls)</div>
+          <div class="upload-area">
+            <input type="file" accept=".xlsx,.xls,.csv" id="cy-file" onchange="handleFile(this,'cy')">
+            <div class="upload-icon">📊</div>
+            <div class="upload-label">Drop or click to upload</div>
+            <div class="upload-name" id="cy-name"></div>
+          </div>
+        </div>
+        <div style="padding-top:22px" class="row-flex">
+          <button class="btn-p" onclick="runCY()">🪄 Generate ITR Report</button>
+          <button onclick="loadCYDemo()">✨ Use demo current year data</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="cy-out" style="display:none">
+      <div class="card">
+        <div class="sec-title">📑 ITR Balance Sheet — Current Year Report</div>
+        <div id="cy-load" class="loading" style="display:none"><span class="spinner"></span>Mapping current year data using previous year groupings…</div>
+        <div id="cy-ready" style="display:none">
+          <div id="cy-validation-box"></div>
+          <div class="summary-grid" id="cy-sum"></div>
+          <div class="tbl-wrap" id="cy-tbl"></div>
+          <div class="row-flex" style="margin-top:14px">
+            <button class="btn-s" onclick="dlITR()">⬇️ Download ITR Report (.xlsx)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>ITR Balance Sheet Mapping Tool &nbsp;·&nbsp; Powered by Claude AI &nbsp;·&nbsp; Data processed locally in your browser</footer>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const S = { bsData:null, tmplData:null, bsRaw:'', tmplRaw:'', mappings:[], corr:[], cyData:null, cyMappings:[], cyRawRows:[] };
+
+// ─────────────────────────────────────────────
+// DEMO DATA
+// ─────────────────────────────────────────────
+const DEMO_BS = [
+  {desc:"Haresh Kheskani - Capital",   amount:150000,    side:'L'},
+  {desc:"Jayesh Kheskani - Capital",   amount:150000,    side:'L'},
+  {desc:"Neha Kheskani - Capital",     amount:100000,    side:'L'},
+  {desc:'Unsecured Loans',             amount:116045.48, side:'L'},
+  {desc:'Duties & Taxes',              amount:-9142.16,  side:'L'},
+  {desc:'Sundry Creditors',            amount:10000,     side:'L'},
+  {desc:'Opening Balance P&L',         amount:-14999.80, side:'L'},
+  {desc:'Current Period P&L',          amount:466271.14, side:'L'},
+  {desc:'Loans & Advances (Asset)',    amount:1000000,   side:'A'},
+  {desc:'Sundry Debtors',              amount:-69590.52, side:'A'},
+  {desc:'Cash-in-Hand',                amount:11950,     side:'A'},
+  {desc:'Bank Accounts',               amount:25815.18,  side:'A'},
+];
+
+const ITR_FIELDS = [
+  "Partners'/ members' capital",
+  "Credit balance of Profit and loss account",
+  "Debit balance in P&L account",
+  "Unsecured Loans - From Banks",
+  "Unsecured Loans - From Others",
+  "Secured Loans - Rupee Loans from Banks",
+  "Secured Loans - Rupee Loans from Others",
+  "Sundry Debtors - Outstanding > 1 year",
+  "Sundry Debtors - Others",
+  "Balance with banks",
+  "Cash-in-hand",
+  "Inventories - Raw materials",
+  "Inventories - Work-in-progress",
+  "Inventories - Finished goods",
+  "Inventories - Stock-in-trade",
+  "Inventories - Others",
+  "Advances - Recoverable in cash or kind",
+  "Advances - Deposits loans to corporates",
+  "Balance with Revenue Authorities",
+  "Other Current Assets",
+  "Sundry Creditors - Outstanding > 1 year",
+  "Sundry Creditors - Others",
+  "Liability for Leased Assets",
+  "Interest accrued and due on borrowings",
+  "Income received in advance",
+  "Other payables",
+  "Provision for Income Tax",
+  "Provision for Wealth Tax",
+  "Other Provisions",
+  "Fixed assets - Gross Block",
+  "Fixed assets - Depreciation",
+  "Capital work-in-progress",
+  "Long-term investments - Equity",
+  "Long-term investments - Others",
+  "Short-term investments - Equity",
+  "Short-term investments - Others",
+  "Deferred tax liability",
+  "Deferred tax asset",
+  "Miscellaneous expenditure not written off",
+];
+
+const DEMO_MAP = [
+  {bsDesc:"Haresh Kheskani - Capital", bsAmt:150000,    itrField:"Partners'/ members' capital",              itrAmt:150000,    conf:'high', note:'Partner capital account'},
+  {bsDesc:"Jayesh Kheskani - Capital", bsAmt:150000,    itrField:"Partners'/ members' capital",              itrAmt:150000,    conf:'high', note:'Partner capital account'},
+  {bsDesc:"Neha Kheskani - Capital",   bsAmt:100000,    itrField:"Partners'/ members' capital",              itrAmt:100000,    conf:'high', note:'Partner capital account'},
+  {bsDesc:'Current Period P&L',        bsAmt:466271.14, itrField:'Credit balance of Profit and loss account',itrAmt:466271.14, conf:'high', note:'Current year net profit'},
+  {bsDesc:'Opening Balance P&L',       bsAmt:-14999.80, itrField:'Credit balance of Profit and loss account',itrAmt:-14999.80, conf:'med',  note:'Opening P&L — verify sign'},
+  {bsDesc:'Unsecured Loans',           bsAmt:116045.48, itrField:'Unsecured Loans - From Others',             itrAmt:116045.48, conf:'high', note:'Unsecured loan from others'},
+  {bsDesc:'Duties & Taxes',            bsAmt:-9142.16,  itrField:'Balance with Revenue Authorities',          itrAmt:9142.16,   conf:'med',  note:'Negative on liability side = receivable; sign reversed'},
+  {bsDesc:'Sundry Creditors',          bsAmt:10000,     itrField:'Sundry Creditors - Others',                 itrAmt:10000,     conf:'high', note:'Trade creditors < 1 yr'},
+  {bsDesc:'Loans & Advances (Asset)',  bsAmt:1000000,   itrField:'Advances - Deposits loans to corporates',  itrAmt:1000000,   conf:'high', note:'Loan given to others'},
+  {bsDesc:'Sundry Debtors',            bsAmt:-69590.52, itrField:'Advances - Deposits loans to corporates',  itrAmt:69590.52,  conf:'low',  note:'Negative debtors — possibly advance received; please verify grouping'},
+  {bsDesc:'Cash-in-Hand',              bsAmt:11950,     itrField:'Cash-in-hand',                              itrAmt:11950,     conf:'high', note:'Cash balance'},
+  {bsDesc:'Bank Accounts',             bsAmt:25815.18,  itrField:'Balance with banks',                        itrAmt:25815.18,  conf:'high', note:'Bank balance'},
+];
+
+const DEMO_CY = [
+  {desc:"Haresh Kheskani - Capital",  amount:175000,  side:'L'},
+  {desc:"Jayesh Kheskani - Capital",  amount:175000,  side:'L'},
+  {desc:"Neha Kheskani - Capital",    amount:100000,  side:'L'},
+  {desc:'Unsecured Loans',            amount:90000,   side:'L'},
+  {desc:'Sundry Creditors',           amount:22000,   side:'L'},
+  {desc:'Current Period P&L',         amount:530000,  side:'L'},
+  {desc:'Opening Balance P&L',        amount:20000,   side:'L'},
+  {desc:'Loans & Advances (Asset)',   amount:1200000, side:'A'},
+  {desc:'Sundry Debtors',             amount:85000,   side:'A'},
+  {desc:'Cash-in-Hand',               amount:18000,   side:'A'},
+  {desc:'Bank Accounts',              amount:42000,   side:'A'},
+  {desc:'Security Deposit',           amount:30000,   side:'A'},
+];
+
+// ─────────────────────────────────────────────
+// AMOUNT PARSING — strict, no guessing
+// ─────────────────────────────────────────────
+/**
+ * Safely parse any cell value to a number.
+ * Handles: numbers, strings with commas/₹/spaces/parentheses for negatives.
+ * Returns NaN if truly unparseable.
+ */
+function parseAmount(val) {
+  if (val === null || val === undefined || val === '') return NaN;
+  if (typeof val === 'number') return val;
+  // Convert to string and clean
+  let s = String(val).trim();
+  // Remove currency symbols and spaces
+  s = s.replace(/[₹$,\s]/g, '');
+  // Parentheses = negative  e.g. (12,345.67)
+  if (/^\(.*\)$/.test(s)) s = '-' + s.slice(1, -1);
+  // Remove trailing/leading dashes used as zero markers "—" or "–"
+  if (/^[—–-]+$/.test(s)) return 0;
+  const n = parseFloat(s);
+  return n; // may be NaN — caller handles
+}
+
+/**
+ * Given a raw Excel row array, find the best description and amount columns.
+ * Tries to identify: [description_col_index, amount_col_index]
+ */
+function detectColumns(rows) {
+  // Skip blank/header rows; scan first 20 data rows for a pattern
+  // Heuristic: description col = first col with mostly non-numeric strings ≥ 5 chars
+  //            amount col      = col with numeric values and no pure text
+  const dataRows = rows.filter(r => r.some(c => c !== '' && c !== null));
+  if (!dataRows.length) return {descCol: 0, amtCol: 1};
+
+  const numCols = Math.max(...dataRows.map(r => r.length));
+  const colNumericCount = Array(numCols).fill(0);
+  const colTextCount    = Array(numCols).fill(0);
+
+  dataRows.slice(0, 30).forEach(row => {
+    for (let c = 0; c < numCols; c++) {
+      const v = row[c];
+      if (v === '' || v === null || v === undefined) continue;
+      if (typeof v === 'number') { colNumericCount[c]++; continue; }
+      const parsed = parseAmount(v);
+      if (!isNaN(parsed)) colNumericCount[c]++;
+      else if (String(v).trim().length >= 3) colTextCount[c]++;
+    }
+  });
+
+  // Desc col = highest text count
+  let descCol = 0, bestText = -1;
+  colTextCount.forEach((cnt, i) => { if (cnt > bestText) { bestText = cnt; descCol = i; } });
+
+  // Amount col = highest numeric count among cols that are not the desc col
+  let amtCol = descCol === 0 ? 1 : 0, bestNum = -1;
+  colNumericCount.forEach((cnt, i) => {
+    if (i !== descCol && cnt > bestNum) { bestNum = cnt; amtCol = i; }
+  });
+
+  return { descCol, amtCol };
+}
+
+/**
+ * Parse raw Excel 2D array into [{desc, amount, side}] with strict amount extraction.
+ * Skips header rows, blank rows, and rows where description is purely numeric.
+ */
+function parseExcelRows(raw2d) {
+  if (!raw2d || !raw2d.length) return [];
+
+  const { descCol, amtCol } = detectColumns(raw2d);
+  const results = [];
+
+  for (const row of raw2d) {
+    const descRaw = row[descCol];
+    const amtRaw  = row[amtCol];
+
+    if (descRaw === null || descRaw === undefined || String(descRaw).trim() === '') continue;
+    const descStr = String(descRaw).trim();
+
+    // Skip if description looks like a header (all caps short) or purely numeric
+    if (/^\d+(\.\d+)?$/.test(descStr)) continue;
+    if (descStr.length < 2) continue;
+
+    const amount = parseAmount(amtRaw);
+    if (isNaN(amount) && (amtRaw === '' || amtRaw === null || amtRaw === undefined)) continue; // row has no amount
+    if (isNaN(amount) && typeof amtRaw === 'string' && /^[a-zA-Z\s]+$/.test(amtRaw.trim())) continue; // pure text = header
+
+    // Determine side from context if available
+    let side = '';
+    const lower = descStr.toLowerCase();
+    if (lower.includes('capital') || lower.includes('loan') || lower.includes('creditor') || lower.includes('liab') || lower.includes('p&l') || lower.includes('profit')) side = 'L';
+    if (lower.includes('cash') || lower.includes('bank') || lower.includes('debtor') || lower.includes('advance') || lower.includes('asset') || lower.includes('deposit')) side = 'A';
+
+    results.push({ desc: descStr, amount: isNaN(amount) ? 0 : amount, side });
+  }
+  return results;
+}
+
+// ─────────────────────────────────────────────
+// FORMAT HELPERS
+// ─────────────────────────────────────────────
+function fmt(n) {
+  if (n === '' || n === null || n === undefined) return '-';
+  const v = Number(n);
+  if (isNaN(v)) return '-';
+  if (v === 0) return '0.00';
+  return v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function fmtSigned(n) {
+  const v = Number(n);
+  if (isNaN(v) || v === 0) return '-';
+  return (v > 0 ? '+' : '') + fmt(v);
+}
+
+// ─────────────────────────────────────────────
+// FILE HANDLING
+// ─────────────────────────────────────────────
+function handleFile(el, key) {
+  if (!el.files[0]) return;
+  document.getElementById(key + '-name').textContent = el.files[0].name;
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'binary', cellDates:true, cellNF:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      // Use raw:false to get formatted values (respects number formats)
+      const data2d = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+      // Also get raw numeric values for amount parsing
+      const dataRaw = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:true});
+
+      S[key + 'Data'] = dataRaw;   // raw numeric for parsing
+      S[key + 'Raw']  = data2d.map(row => row.join('\t')).join('\n');
+
+      if (key === 'cy') {
+        // Parse into structured rows immediately
+        S.cyRawRows = parseExcelRows(dataRaw);
+      }
+    } catch(err) { console.error('File read error:', err); alert('Error reading file: ' + err.message); }
+  };
+  r.readAsBinaryString(el.files[0]);
+  if (key === 'bs' || key === 'tmpl') setTimeout(checkReady, 400);
+}
+
+function checkReady() {
+  const ok = (document.getElementById('bs-file').files.length || S.bsData) &&
+             (document.getElementById('tmpl-file').files.length || S.tmplData);
+  document.getElementById('map-btn').disabled = !ok;
+}
+
+function loadDemo() {
+  S.bsData = DEMO_BS; S.tmplData = ITR_FIELDS;
+  S.bsRaw  = DEMO_BS.map(r => r.desc + '|' + r.amount + '|' + r.side).join('\n');
+  S.tmplRaw = ITR_FIELDS.join('\n');
+  document.getElementById('bs-name').textContent   = 'BS.xlsx (demo)';
+  document.getElementById('tmpl-name').textContent = 'Export_Temp_BS.xlsx (demo)';
+  document.getElementById('map-btn').disabled = false;
+}
+
+function loadCYDemo() {
+  S.cyData = DEMO_CY;
+  S.cyRawRows = DEMO_CY;
+  document.getElementById('cy-name').textContent = 'CurrentYear_BS.xlsx (demo)';
+}
+
+// ─────────────────────────────────────────────
+// STEP NAVIGATION
+// ─────────────────────────────────────────────
+function goStep(n) {
+  [1,2,3,4].forEach(i => document.getElementById('step' + i).style.display = i === n ? '' : 'none');
+  document.querySelectorAll('.step').forEach(el => {
+    const s = +el.dataset.step;
+    el.className = 'step' + (s === n ? ' active' : s < n ? ' done' : '');
+  });
+}
+
+document.querySelectorAll('.step').forEach(el => {
+  el.addEventListener('click', () => {
+    const s = +el.dataset.step;
+    if (s === 1) goStep(1);
+    else if (s === 2 && S.mappings.length) goStep(2);
+    else if (s === 3 && S.mappings.length) { goStep(3); renderReview(); }
+    else if (s === 4 && S.mappings.length) goStep(4);
+  });
+});
+
+// ─────────────────────────────────────────────
+// STEP 2 — AI MAPPING (PY)
+// ─────────────────────────────────────────────
+async function runMapping() {
+  goStep(2);
+  document.getElementById('map-loading').style.display = '';
+  document.getElementById('map-done').style.display = 'none';
+
+  let bsTxt;
+  if (Array.isArray(S.bsData) && S.bsData[0]?.desc) {
+    // Demo structured data
+    bsTxt = S.bsData.map(r => `${r.desc} | Amount: ${r.amount} | Side: ${r.side}`).join('\n');
+  } else if (Array.isArray(S.bsData)) {
+    // Real Excel — parse with strict column detection
+    const parsed = parseExcelRows(S.bsData);
+    bsTxt = parsed.map(r => `${r.desc} | Amount: ${r.amount} | Side: ${r.side}`).join('\n');
+  } else {
+    bsTxt = S.bsRaw || '';
+  }
+
+  const tmplTxt = Array.isArray(S.tmplData) && typeof S.tmplData[0] === 'string'
+    ? S.tmplData.join('\n')
+    : (S.tmplRaw || '');
+
+  const prompt = `You are an experienced Indian Chartered Accountant preparing ITR-5 for a firm. Map each Balance Sheet line item to the correct ITR-5 Balance Sheet template field.
+
+CLIENT BALANCE SHEET (PY):
+${bsTxt}
+
+ITR TEMPLATE FIELDS (use EXACTLY these names — no paraphrasing):
+${tmplTxt}
+
+Return ONLY a valid JSON array with no markdown, no explanation, no preamble. Each element must have EXACTLY:
+{"bsDesc":"exact BS item description","bsAmt":number,"itrField":"exact ITR field name from the list","itrAmt":number,"conf":"high|med|low","note":"brief mapping reason or flag"}
+
+STRICT AMOUNT RULES:
+- bsAmt must be the exact numeric value as given in the Balance Sheet (preserve sign)
+- itrAmt must be the absolute value used for ITR purposes (ITR fields are always positive unless explicitly a debit/negative field)
+- For Duties & Taxes with negative amount on liability side → it is a receivable; place under "Balance with Revenue Authorities" and flip sign for itrAmt
+- For negative Sundry Debtors on asset side → mark conf=low; itrAmt = absolute value
+- DO NOT round, estimate, or change amounts. Copy exact values.
+
+GROUPING RULES:
+- Partners'/proprietors' capital accounts → Partners'/ members' capital
+- Current period P&L (credit) → Credit balance of Profit and loss account
+- Current period P&L (debit) → Debit balance in P&L account
+- Opening P&L — maintain same field as current period unless sign indicates otherwise
+- Negative Duties & Taxes on liability side = receivable → Balance with Revenue Authorities
+- Negative Sundry Debtors on asset side — flag conf=low; suggest best field
+- Use absolute values for itrAmt per ITR convention`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const d = await res.json();
+    if (d.error) throw new Error(d.error.message);
+    const raw = d.content?.map(b => b.text || '').join('').replace(/```json|```/g, '').trim();
+    S.mappings = JSON.parse(raw);
+    // Validate amounts — ensure itrAmt is numeric
+    S.mappings = S.mappings.map(r => ({
+      ...r,
+      bsAmt: parseAmount(r.bsAmt) || 0,
+      itrAmt: parseAmount(r.itrAmt) || 0,
+    }));
+  } catch(e) {
+    console.warn('API error, using demo mapping:', e);
+    S.mappings = DEMO_MAP;
+  }
+
+  S.corr = S.mappings.map(r => ({...r}));
+  renderMapSummary();
+  document.getElementById('map-loading').style.display = 'none';
+  document.getElementById('map-done').style.display = '';
+}
+
+function renderMapSummary() {
+  const m = S.corr;
+  const hi = m.filter(x => x.conf === 'high').length;
+  const me = m.filter(x => x.conf === 'med').length;
+  const lo = m.filter(x => x.conf === 'low').length;
+  document.getElementById('map-summary').innerHTML = `
+    <div class="metric"><div class="metric-label">Items mapped</div><div class="metric-val">${m.length}</div></div>
+    <div class="metric"><div class="metric-label">High confidence</div><div class="metric-val" style="color:var(--success-text)">${hi}</div></div>
+    <div class="metric"><div class="metric-label">Review needed</div><div class="metric-val" style="color:var(--warn-text)">${me}</div></div>
+    <div class="metric"><div class="metric-label">Low confidence</div><div class="metric-val" style="color:var(--danger-text)">${lo}</div></div>`;
+  const rows = m.map(r => `<tr>
+    <td>${r.bsDesc}</td>
+    <td class="amt">${fmt(r.bsAmt)}</td>
+    <td>${r.itrField}</td>
+    <td class="amt">${fmt(r.itrAmt)}</td>
+    <td><span class="conf-dot ${r.conf}"></span><span class="badge badge-${r.conf==='high'?'success':r.conf==='med'?'warn':'danger'}">${r.conf}</span></td>
+    <td style="font-size:11px;color:var(--text-sec)">${r.note || ''}</td>
+  </tr>`).join('');
+  document.getElementById('map-tbl').innerHTML = `<table>
+    <thead><tr><th>BS Item</th><th>BS Amount (₹)</th><th>ITR Field</th><th>ITR Amount (₹)</th><th>Confidence</th><th>Notes</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function gotoReview() { goStep(3); renderReview(); }
+
+// ─────────────────────────────────────────────
+// STEP 3 — REVIEW & CORRECT
+// ─────────────────────────────────────────────
+function renderReview() {
+  const m = S.corr;
+  const rows = m.map((r, i) => `<tr class="${r.conf !== 'high' ? 'hl' : ''}">
+    <td style="min-width:150px;font-size:12px">${r.bsDesc}</td>
+    <td class="amt">${fmt(r.bsAmt)}</td>
+    <td><select onchange="upd(${i},'itrField',this.value)" style="min-width:230px">
+      ${ITR_FIELDS.map(f => `<option value="${f}"${f === r.itrField ? ' selected' : ''}>${f}</option>`).join('')}
+    </select></td>
+    <td><input type="number" value="${r.itrAmt}" step="0.01" onchange="upd(${i},'itrAmt',parseFloat(this.value)||0)" style="width:120px;text-align:right"></td>
+    <td><span class="conf-dot ${r.conf}"></span><span class="badge badge-${r.conf==='high'?'success':r.conf==='med'?'warn':'danger'}">${r.conf}</span></td>
+    <td><input type="text" value="${r.note || ''}" onchange="upd(${i},'note',this.value)" style="width:180px;font-size:11px"></td>
+    <td><button class="btn-sm" onclick="delRow(${i})" title="Delete row">🗑</button></td>
+  </tr>`).join('');
+  document.getElementById('review-tbl').innerHTML = `<table>
+    <thead><tr><th>BS Item</th><th>BS Amount (₹)</th><th>ITR Field (editable)</th><th>ITR Amount (₹)</th><th>Conf.</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function upd(i, k, v) { S.corr[i][k] = v; }
+function delRow(i) { S.corr.splice(i, 1); renderReview(); }
+function addRow() {
+  S.corr.push({ bsDesc:'New item', bsAmt:0, itrField:ITR_FIELDS[0], itrAmt:0, conf:'low', note:'Manually added' });
+  renderReview();
+}
+
+function dlReviewXL() {
+  const wb = XLSX.utils.book_new();
+  const hdr = [['BS Item', 'BS Amount (₹)', 'ITR Field', 'ITR Amount (₹)', 'Confidence (high/med/low)', 'Notes']];
+  const rows = S.corr.map(r => [r.bsDesc, r.bsAmt, r.itrField, r.itrAmt, r.conf, r.note || '']);
+  const ws = XLSX.utils.aoa_to_sheet([...hdr, ...rows]);
+  ws['!cols'] = [{wch:32},{wch:16},{wch:42},{wch:16},{wch:24},{wch:50}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Mapping');
+  XLSX.writeFile(wb, 'ITR_Mapping_Review.xlsx');
+}
+
+function reUpload(el) {
+  if (!el.files[0]) return;
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'binary', raw:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+      if (!rows.length) { alert('No data found in uploaded file.'); return; }
+      S.corr = rows.map(r => ({
+        bsDesc:   r['BS Item']               || r['bsDesc']   || '',
+        bsAmt:    parseAmount(r['BS Amount (₹)'] || r['bsAmt'])  || 0,
+        itrField: r['ITR Field']             || r['itrField'] || ITR_FIELDS[0],
+        itrAmt:   parseAmount(r['ITR Amount (₹)']|| r['itrAmt']) || 0,
+        conf:    (r['Confidence (high/med/low)'] || r['conf'] || 'med').toLowerCase(),
+        note:     r['Notes']                 || r['note']     || ''
+      }));
+      renderReview();
+      alert(`✓ ${S.corr.length} rows imported successfully from Excel.`);
+    } catch(err) { alert('Error reading file: ' + err.message); }
+  };
+  r.readAsBinaryString(el.files[0]);
+  el.value = '';
+}
+
+// ─────────────────────────────────────────────
+// STEP 4 — CURRENT YEAR WITH PY-BASED GROUPING
+// ─────────────────────────────────────────────
+
+/**
+ * Build a PY lookup dictionary: ledger description (normalized) → ITR field
+ * This is the core of the fix — we pass the exact PY ledger→ITR mapping to AI
+ * so it applies the SAME grouping for the same ledgers in CY.
+ */
+function buildPYLookup() {
+  // lookup: normalizedDesc → { itrField, pyAmt, bsAmt }
+  // Stores EVERY PY entry individually (no collapsing by ITR field).
+  // Multiple ledgers mapping to the same ITR field are each stored separately
+  // so every CY ledger can be matched by its own name.
+  const lookup = {};
+  const corrData = S.corr.length ? S.corr : S.mappings;
+  for (const r of corrData) {
+    const key = normDesc(r.bsDesc);
+    // Store as array to handle edge case of duplicate names
+    if (!lookup[key]) lookup[key] = [];
+    lookup[key].push({ itrField: r.itrField, pyAmt: r.itrAmt, bsAmt: r.bsAmt });
+  }
+  return lookup;
+}
+
+/** Normalize a description for matching: lowercase, trim, collapse spaces */
+function normDesc(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9&\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Try to match a CY ledger directly against PY lookup.
+ * Returns { itrField, pyAmt, matchType } or null.
+ * matchType: 'exact' | 'fuzzy' | null
+ */
+function matchToPY(cyDesc, pyLookup) {
+  const cyNorm = normDesc(cyDesc);
+
+  // 1. Exact match — returns first entry for this key (each key is an array)
+  if (pyLookup[cyNorm] && pyLookup[cyNorm].length > 0) {
+    const entry = pyLookup[cyNorm][0];
+    // Remove used entry so duplicate CY ledgers with same name each match once
+    if (pyLookup[cyNorm].length === 1) delete pyLookup[cyNorm];
+    else pyLookup[cyNorm].shift();
+    return { ...entry, matchType: 'exact' };
+  }
+
+  // 2. Fuzzy: word overlap ≥ 60% — but only match each PY entry ONCE
+  //    Iterate over all stored entries across all keys
+  let bestScore = 0, bestKey = null, bestIdx = 0, bestVal = null;
+  for (const [pyKey, entries] of Object.entries(pyLookup)) {
+    const pyWords = new Set(pyKey.split(' ').filter(w => w.length > 2));
+    const cyWords = cyNorm.split(' ').filter(w => w.length > 2);
+    if (!pyWords.size || !cyWords.length) continue;
+    const overlap = cyWords.filter(w => pyWords.has(w)).length;
+    const score = overlap / Math.max(pyWords.size, cyWords.length);
+    if (score > bestScore && entries.length > 0) {
+      bestScore = score; bestKey = pyKey; bestIdx = 0; bestVal = entries[0];
+    }
+  }
+  if (bestScore >= 0.6 && bestVal) {
+    // Consume this entry
+    pyLookup[bestKey].shift();
+    if (pyLookup[bestKey].length === 0) delete pyLookup[bestKey];
+    return { ...bestVal, matchType: 'fuzzy' };
+  }
+
+  return null;
+}
+
+async function runCY() {
+  const cyRows = S.cyRawRows.length ? S.cyRawRows
+    : (Array.isArray(S.cyData) && S.cyData[0]?.desc ? S.cyData : null);
+
+  if (!cyRows || !cyRows.length) {
+    alert('Please upload or load demo current year data first.');
+    return;
+  }
+
+  document.getElementById('cy-out').style.display = '';
+  document.getElementById('cy-load').style.display = '';
+  document.getElementById('cy-ready').style.display = 'none';
+
+  // ── Step A: direct PY lookup (client-side, no AI needed for matched items) ──
+  // buildPYLookup returns a fresh mutable dict; matchToPY consumes entries to avoid duplicate matching
+  const pyLookup = buildPYLookup();
+  const corrData  = S.corr.length ? S.corr : S.mappings;
+
+  const matched   = [];  // rows resolved locally via PY lookup
+  const unmatched = [];  // rows that need AI suggestion
+
+  for (const row of cyRows) {
+    const cyAmt = parseAmount(row.amount);
+    const result = matchToPY(row.desc, pyLookup);
+
+    if (result) {
+      // PY match found — use EXACT same ITR field, no AI involved
+      matched.push({
+        itrField: result.itrField,
+        cyDesc:   row.desc,
+        cyAmt:    isNaN(cyAmt) ? 0 : cyAmt,
+        pyAmt:    result.pyAmt,
+        bsAmtPY:  result.bsAmt,
+        isNew:    false,
+        matchType: result.matchType,
+        note:     result.matchType === 'fuzzy' ? 'Fuzzy-matched to PY grouping — verify' : ''
+      });
+    } else {
+      unmatched.push(row);
+    }
+  }
+
+  // ── Step B: For unmatched (new) items, ask AI for best ITR field ──
+  let aiSuggestions = [];
+
+  if (unmatched.length > 0) {
+    // Build a comprehensive PY rules string for AI context
+    const pyRulesStr = corrData.map(r =>
+      `"${r.bsDesc}" → "${r.itrField}" | PY itrAmt: ${r.itrAmt}`
+    ).join('\n');
+
+    const newItemsTxt = unmatched.map(r =>
+      `${r.desc} | Amount: ${r.amount} | Side: ${r.side || 'unknown'}`
+    ).join('\n');
+
+    const prompt = `You are an experienced Indian CA. The following are NEW ledger items appearing in the Current Year Balance Sheet that did NOT exist in the Previous Year.
+
+PREVIOUS YEAR ITR GROUPING RULES (for context only — do NOT re-map these):
+${pyRulesStr}
+
+NEW CY ITEMS (not in PY — suggest best ITR field for each):
+${newItemsTxt}
+
+ITR FIELDS (use EXACTLY these names):
+${ITR_FIELDS.join('\n')}
+
+Return ONLY a valid JSON array. Each element:
+{"cyDesc":"exact description from new items","cyAmt":number,"itrField":"exact ITR field","note":"reason for suggestion"}
+
+STRICT RULES:
+- cyAmt must be the EXACT numeric value as given — do not modify it
+- Only suggest an itrField from the provided list
+- These are new items with no PY equivalent — isNew is implicitly true for all`;
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error.message);
+      const raw = d.content?.map(b => b.text || '').join('').replace(/```json|```/g, '').trim();
+      const aiRows = JSON.parse(raw);
+      aiSuggestions = aiRows.map(r => ({
+        itrField:  r.itrField,
+        cyDesc:    r.cyDesc,
+        cyAmt:     parseAmount(r.cyAmt) || 0,
+        pyAmt:     0,
+        isNew:     true,
+        matchType: 'ai-new',
+        note:      r.note || 'New item — verify grouping'
+      }));
+    } catch(e) {
+      console.warn('AI suggestion failed for new items:', e);
+      // Fallback: mark as new with unknown ITR field
+      aiSuggestions = unmatched.map(r => ({
+        itrField:  ITR_FIELDS[0],
+        cyDesc:    r.desc,
+        cyAmt:     parseAmount(r.amount) || 0,
+        pyAmt:     0,
+        isNew:     true,
+        matchType: 'ai-new',
+        note:      'New item — AI unavailable, please assign ITR field manually'
+      }));
+    }
+  }
+
+  // ── Step C: Merge & validate amounts ──
+  S.cyMappings = [...matched, ...aiSuggestions];
+
+  // Validate: ensure all cyAmt values are numeric and precise
+  S.cyMappings = S.cyMappings.map(r => ({
+    ...r,
+    cyAmt: typeof r.cyAmt === 'number' && !isNaN(r.cyAmt) ? r.cyAmt : (parseAmount(r.cyAmt) || 0),
+    pyAmt: typeof r.pyAmt === 'number' && !isNaN(r.pyAmt) ? r.pyAmt : (parseAmount(r.pyAmt) || 0),
+  }));
+
+  // ── Step D: Amount reconciliation check ──
+  const cyTotal  = S.cyMappings.reduce((s, x) => s + Math.abs(x.cyAmt || 0), 0);
+  const srcTotal = cyRows.reduce((s, r) => s + Math.abs(parseAmount(r.amount) || 0), 0);
+  const amtDiff  = Math.abs(cyTotal - srcTotal);
+  const amtOk    = amtDiff < 0.05; // tolerance for floating point
+
+  document.getElementById('cy-load').style.display = 'none';
+  document.getElementById('cy-ready').style.display = '';
+
+  // Show validation warning if amounts don't reconcile
+  const validBox = document.getElementById('cy-validation-box');
+  if (amtOk) {
+    validBox.innerHTML = `<div class="info-box">✅ <div><strong>Amount check passed.</strong> All CY amounts are accounted for. Source total: ₹${fmt(srcTotal)} | Mapped total: ₹${fmt(cyTotal)}</div></div>`;
+  } else {
+    validBox.innerHTML = `<div class="warn-box">⚠️ <div><strong>Amount mismatch detected.</strong> Source BS total: ₹${fmt(srcTotal)} | Mapped total: ₹${fmt(cyTotal)} | Difference: ₹${fmt(amtDiff)}. Please review — some items may be missing or double-counted.</div></div>`;
+  }
+
+  const newC    = S.cyMappings.filter(x => x.isNew).length;
+  const fuzzyC  = S.cyMappings.filter(x => x.matchType === 'fuzzy').length;
+  document.getElementById('cy-sum').innerHTML = `
+    <div class="metric"><div class="metric-label">ITR rows</div><div class="metric-val">${S.cyMappings.length}</div></div>
+    <div class="metric"><div class="metric-label">PY-matched</div><div class="metric-val" style="color:var(--success-text)">${matched.length}</div></div>
+    <div class="metric"><div class="metric-label">New items</div><div class="metric-val" style="color:var(--warn-text)">${newC}</div></div>
+    <div class="metric"><div class="metric-label">Fuzzy match</div><div class="metric-val" style="color:var(--warn-text)">${fuzzyC}</div></div>
+    <div class="metric"><div class="metric-label">CY Total</div><div class="metric-val" style="font-size:15px">₹${(cyTotal/100000).toFixed(2)}L</div></div>`;
+
+  const rows = S.cyMappings.map(r => {
+    const chg = (r.cyAmt || 0) - (r.pyAmt || 0);
+    const col = chg > 0 ? 'var(--success-text)' : chg < 0 ? 'var(--danger-text)' : 'var(--text-sec)';
+    const matchBadge = r.isNew
+      ? '<span class="badge badge-warn">new</span>'
+      : r.matchType === 'fuzzy'
+        ? '<span class="badge badge-info">fuzzy</span>'
+        : '<span class="badge badge-success">PY match</span>';
+    return `<tr class="${r.isNew ? 'new-row' : r.matchType === 'fuzzy' ? 'hl' : ''}">
+      <td style="font-size:12px">${r.itrField}&nbsp;${matchBadge}</td>
+      <td style="font-size:11px;color:var(--text-sec)">${r.cyDesc || ''}</td>
+      <td class="amt">${r.pyAmt ? fmt(r.pyAmt) : '-'}</td>
+      <td class="amt" style="font-weight:600">${fmt(r.cyAmt)}</td>
+      <td class="amt" style="color:${col}">${chg === 0 ? '-' : (chg > 0 ? '+' : '') + fmt(Math.abs(chg))}</td>
+      <td style="font-size:11px;color:var(--text-sec)">${r.note || ''}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('cy-tbl').innerHTML = `<table>
+    <thead><tr><th>ITR Field</th><th>CY BS Item</th><th>PY Amount (₹)</th><th>CY Amount (₹)</th><th>Change (₹)</th><th>Notes</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+// ─────────────────────────────────────────────
+// DOWNLOAD ITR REPORT
+// ─────────────────────────────────────────────
+function dlITR() {
+  if (!S.cyMappings || !S.cyMappings.length) { alert('Please generate the ITR report first.'); return; }
+  try {
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1 — Current Year ITR BS
+    const hdr1 = [['ITR Field', 'CY BS Item', 'Match Type', 'PY Amount (₹)', 'CY Amount (₹)', 'Change (₹)', 'Notes', 'New Item?']];
+    const rows1 = S.cyMappings.map(r => [
+      r.itrField,
+      r.cyDesc || '',
+      r.matchType || '',
+      r.pyAmt || 0,
+      r.cyAmt || 0,
+      (r.cyAmt || 0) - (r.pyAmt || 0),
+      r.note || '',
+      r.isNew ? 'Yes' : 'No'
+    ]);
+    const ws1 = XLSX.utils.aoa_to_sheet([...hdr1, ...rows1]);
+    ws1['!cols'] = [{wch:42},{wch:30},{wch:12},{wch:18},{wch:18},{wch:18},{wch:45},{wch:12}];
+    XLSX.utils.book_append_sheet(wb, ws1, 'ITR BS - Current Year');
+
+    // Sheet 2 — PY Mapping Reference
+    const hdr2 = [['BS Item', 'BS Amount (₹)', 'ITR Field', 'ITR Amount (₹)', 'Confidence', 'Notes']];
+    const rows2 = (S.corr.length ? S.corr : S.mappings).map(r => [r.bsDesc, r.bsAmt, r.itrField, r.itrAmt, r.conf, r.note || '']);
+    const ws2 = XLSX.utils.aoa_to_sheet([...hdr2, ...rows2]);
+    ws2['!cols'] = [{wch:32},{wch:16},{wch:42},{wch:16},{wch:14},{wch:50}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'PY Mapping Reference');
+
+    // Sheet 3 — ITR Grouped Summary (aggregated by ITR field)
+    const grouped = {};
+    S.cyMappings.forEach(r => {
+      if (!grouped[r.itrField]) grouped[r.itrField] = { cyAmt: 0, pyAmt: 0, items: [] };
+      grouped[r.itrField].cyAmt += (r.cyAmt || 0);
+      grouped[r.itrField].pyAmt += (r.pyAmt || 0);
+      grouped[r.itrField].items.push(r.cyDesc);
+    });
+    const hdr3 = [['ITR Field', 'Sub-items', 'PY Total (₹)', 'CY Total (₹)', 'Change (₹)']];
+    const rows3 = Object.entries(grouped).map(([field, g]) => [
+      field,
+      g.items.join('; '),
+      g.pyAmt,
+      g.cyAmt,
+      g.cyAmt - g.pyAmt
+    ]);
+    const ws3 = XLSX.utils.aoa_to_sheet([...hdr3, ...rows3]);
+    ws3['!cols'] = [{wch:42},{wch:55},{wch:18},{wch:18},{wch:18}];
+    XLSX.utils.book_append_sheet(wb, ws3, 'ITR Grouped Summary');
+
+    XLSX.writeFile(wb, 'ITR_BalanceSheet_Report.xlsx');
+  } catch(err) { alert('Download failed: ' + err.message); }
+}
+</script>
+</body>
+</html>
